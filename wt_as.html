@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Totally-Not-Serious Death Predictor ⚰️</title>
+  <style>
+    :root {
+      --bg: #0f1220;
+      --panel: #161a2e;
+      --muted: #9aa3b2;
+      --text: #e7ecf3;
+      --accent: #6ee7ff;
+      --good: #34d399;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --card-radius: 18px;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial;
+      background: radial-gradient(1200px 600px at 10% -10%, #1f2340 0%, transparent 60%),
+                  radial-gradient(1000px 800px at 100% 0%, #1a1f3a 0%, transparent 60%),
+                  var(--bg);
+      color: var(--text);
+      min-height: 100svh;
+    }
+
+    header {
+      padding: 28px 20px 10px;
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: clamp(22px, 3.8vw, 34px); letter-spacing: 0.4px; }
+    header p { margin: 6px 0 0; color: var(--muted); }
+
+    .wrap {
+      max-width: 1100px; margin: 0 auto; padding: 14px 18px 40px;
+      display: grid; gap: 18px; grid-template-columns: 1.1fr 1fr;
+    }
+
+    @media (max-width: 980px) { .wrap { grid-template-columns: 1fr; } }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.0));
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: var(--card-radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+
+    form label { display:block; font-weight: 600; margin: 14px 0 6px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
+
+    input[type="text"], input[type="number"], textarea, select {
+      width: 100%; padding: 12px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);
+      background: #0e1120; color: var(--text); outline: none; transition: border .2s, box-shadow .2s;
+    }
+    input::placeholder, textarea::placeholder { color: #7b85a3; }
+    input:focus, textarea:focus, select:focus {
+      border-color: rgba(110,231,255,0.55); box-shadow: 0 0 0 4px rgba(110,231,255,0.08);
+    }
+
+    .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+    button {
+      appearance: none; border: none; outline: none; cursor: pointer;
+      background: linear-gradient(135deg, #5eead4, #60a5fa 60%, #8b5cf6);
+      color: #0b1020; font-weight: 800; letter-spacing: .3px;
+      padding: 12px 16px; border-radius: 14px; margin-top: 14px; min-width: 180px;
+      box-shadow: 0 12px 30px rgba(96,165,250,.25);
+      transition: transform .06s ease;
+    }
+    button:active { transform: translateY(1px) scale(.995); }
+
+    .result {
+      display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 8px;
+    }
+
+    .bar { height: 12px; background: #0d1324; border: 1px solid rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; }
+    .bar > div { height: 100%; width: 0%; transition: width .8s ease; }
+    .bar.low > div { background: var(--good); }
+    .bar.mid > div { background: var(--warn); }
+    .bar.high > div { background: var(--bad); }
+
+    table { width: 100%; border-collapse: collapse; overflow: hidden; border-radius: 12px; }
+    th, td { padding: 10px 12px; text-align: left; }
+    thead { background: #0f162d; }
+    tbody tr:nth-child(odd) { background: #0a1022; }
+    tbody tr:nth-child(even) { background: #0b1226; }
+    tfoot td { background: #0f162d; font-weight: 700; }
+
+    .scene.card { position: relative; overflow: hidden; }
+    #stage { height: 320px; background: radial-gradient(900px 300px at 50% 0%, rgba(255,255,255,.04), transparent 70%),
+                           linear-gradient(#0b0f1e, #0b0f1e 60%, #0a0c16 60%, #0a0c16);
+              border-radius: 14px; border: 1px solid rgba(255,255,255,0.06); position: relative; }
+
+    /* SVG sizing */
+    #svgWorld { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    /* Animation states via CSS variables */
+    #svgWorld { --man-x: 40px; --man-y: 160px; --man-rot: 0deg; --man-scale: 1; --coffin-lid: -5deg; }
+
+    .state-far  #Man     { transform: translate(40px, 160px) scale(1); opacity: 1; }
+    .state-near #Man     { transform: translate(calc(100% - 250px), 160px) scale(1); opacity: 1; }
+    .state-inside #Man   { transform: translate(calc(100% - 170px), 190px) scale(.92); opacity: 0; }
+
+    .state-far  #Lid { transform: rotate(-5deg); transform-origin: 525px 140px; }
+    .state-near #Lid { transform: rotate(-15deg); transform-origin: 525px 140px; transition: transform 1s ease; }
+    .state-inside #Lid { transform: rotate(-70deg); transform-origin: 525px 140px; transition: transform 1s ease; }
+
+    #Man, #Lid, #Coffin, #Ground, #Decor * { transition: transform 900ms ease, opacity 800ms ease; }
+
+    .legend { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 12px; margin-top: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .dot.good { background: var(--good); }
+    .dot.warn { background: var(--warn); }
+    .dot.bad  { background: var(--bad); }
+
+    .footer-note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+    .pill-box { display:flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .pill { padding: 6px 10px; border:1px solid rgba(255,255,255,0.12); border-radius: 999px; cursor: pointer; user-select: none; }
+    .pill.active { background: rgba(110,231,255,0.12); border-color: rgba(110,231,255,0.45); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Totally-Not-Serious Death Predictor ⚰️</h1>
+    <p>For education & laughs only — not medical advice. We estimate your <em>vibe-based</em> risk and animate a cute stickman accordingly.</p>
+  </header>
+
+  <div class="wrap">
+    <!-- Left: Inputs & Results -->
+    <section class="card">
+      <form id="form">
+        <div class="row">
+          <div>
+            <label for="name">Name</label>
+            <input id="name" name="name" type="text" placeholder="Ada Lovelace" required />
+          </div>
+          <div>
+            <label for="age">Age</label>
+            <input id="age" name="age" type="number" min="1" max="120" step="1" placeholder="21" required />
+          </div>
+        </div>
+
+        <label for="locality">Locality</label>
+        <input id="locality" name="locality" type="text" placeholder="e.g., Chennai, coastal suburb" />
+        <div class="hint">We look for keywords like <em>industrial, metro, traffic</em> (adds risk) or <em>coastal, hills, park</em> (reduces risk).</div>
+
+        <label>Foods you usually eat</label>
+        <div class="pill-box" id="foodPills"></div>
+        <input id="foods" name="foods" type="text" placeholder="Type foods separated by commas (pizza, salad, fruits)" />
+        <div class="hint">Click pills to toggle popular items, or type your own.</div>
+
+        <button type="submit">Predict my fate</button>
+      </form>
+
+      <div class="result">
+        <div id="greeting" style="font-size: 18px; font-weight: 700;">Hi there 👋</div>
+
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <div style="font-weight:700;">Risk Meter</div>
+            <div id="riskLabel" class="hint">0%</div>
+          </div>
+          <div id="riskBar" class="bar low"><div></div></div>
+          <div class="legend"><span class="dot good"></span> Low &nbsp; <span class="dot warn"></span> Medium &nbsp; <span class="dot bad"></span> High</div>
+        </div>
+
+        <div>
+          <div style="font-weight:700; margin-bottom:6px;">Nutrient Calculator (estimates)</div>
+          <div style="overflow:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Food</th>
+                  <th>Calories</th>
+                  <th>Sugar (g)</th>
+                  <th>Fiber (g)</th>
+                  <th>Sodium (mg)</th>
+                  <th>Qual. Score</th>
+                </tr>
+              </thead>
+              <tbody id="nutriRows"></tbody>
+              <tfoot>
+                <tr>
+                  <td>Total</td>
+                  <td id="totCal">0</td>
+                  <td id="totSug">0</td>
+                  <td id="totFib">0</td>
+                  <td id="totSod">0</td>
+                  <td id="totScore">0</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <div class="footer-note">Quality Score ≈ higher is healthier (good fats/fiber, lower sugar/sodium). Our toy model uses vibes + common sense, not medical science.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Animation Scene -->
+    <section class="scene card">
+      <div id="stage" class="state-far">
+        <svg id="svgWorld" viewBox="0 0 700 320" xmlns="http://www.w3.org/2000/svg">
+          <!-- Ground -->
+          <g id="Ground">
+            <rect x="0" y="200" width="700" height="120" fill="#0a0c16" />
+            <ellipse cx="560" cy="260" rx="120" ry="24" fill="#0a0f20" opacity="0.7" />
+            <ellipse cx="120" cy="260" rx="90" ry="20" fill="#0a0f20" opacity="0.6" />
+          </g>
+
+          <!-- Coffin -->
+          <g id="Coffin">
+            <path d="M500 120 L540 80 L610 80 L650 120 L630 240 L520 240 Z" fill="#3b2a2a" stroke="#2a1d1d" stroke-width="3"/>
+            <path d="M520 240 L630 240 L638 200 L512 200 Z" fill="#2f2121"/>
+            <!-- Lid -->
+            <path id="Lid" d="M500 120 L540 80 L610 80 L650 120 L638 200 L512 200 Z" fill="#4a3535" stroke="#2a1d1d" stroke-width="3"/>
+            <circle cx="615" cy="150" r="4" fill="#d1b48c" />
+          </g>
+
+          <!-- Cute Man (simple, friendly) -->
+          <g id="Man">
+            <!-- shadow -->
+            <ellipse cx="80" cy="260" rx="36" ry="7" fill="#0a0f20" opacity="0.7"/>
+            <!-- body -->
+            <rect x="60" y="170" width="40" height="60" rx="10" fill="#4f76f6"/>
+            <!-- head -->
+            <circle cx="80" cy="155" r="16" fill="#f9d3b4"/>
+            <!-- eyes -->
+            <circle cx="74" cy="153" r="2" fill="#1f2937"/>
+            <circle cx="86" cy="153" r="2" fill="#1f2937"/>
+            <!-- smile -->
+            <path d="M73 159 Q80 165 87 159" stroke="#1f2937" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <!-- arms -->
+            <path d="M60 185 Q50 190 48 200" stroke="#b0c4ff" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path d="M100 185 Q110 190 112 200" stroke="#b0c4ff" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <!-- legs -->
+            <path d="M68 230 L68 255" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
+            <path d="M92 230 L92 255" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
+          </g>
+
+          <!-- Stars / decor -->
+          <g id="Decor" opacity="0.6">
+            <circle cx="40" cy="30" r="1.5" fill="#e5e7eb"/>
+            <circle cx="120" cy="60" r="1.2" fill="#e5e7eb"/>
+            <circle cx="200" cy="40" r="1.3" fill="#e5e7eb"/>
+            <circle cx="320" cy="50" r="1.4" fill="#e5e7eb"/>
+            <circle cx="420" cy="28" r="1.1" fill="#e5e7eb"/>
+          </g>
+        </svg>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // --- Tiny nutrient database (toy values for the assignment) ---
+    const FOOD_DB = {
+      pizza:      { kcal: 285, sugar: 5, fiber: 2, sodium: 640, q: -2 },
+      burger:     { kcal: 354, sugar: 6, fiber: 2, sodium: 520, q: -1 },
+      fries:      { kcal: 312, sugar: 0, fiber: 3, sodium: 210, q: -2 },
+      soda:       { kcal: 150, sugar: 39, fiber: 0, sodium: 20,  q: -3 },
+      biryani:    { kcal: 380, sugar: 2, fiber: 2, sodium: 700, q: -1 },
+      rice:       { kcal: 206, sugar: 0, fiber: 0, sodium: 0,   q: 0 },
+      chocolate:  { kcal: 210, sugar: 24, fiber: 2, sodium: 30, q: -1 },
+      icecream:   { kcal: 207, sugar: 24, fiber: 0, sodium: 80, q: -2 },
+      salad:      { kcal: 120, sugar: 5, fiber: 4, sodium: 180, q: 3 },
+      fruits:     { kcal: 95,  sugar: 15, fiber: 3, sodium: 1,  q: 3 },
+      vegetables: { kcal: 75,  sugar: 6,  fiber: 4, sodium: 40, q: 3 },
+      dal:        { kcal: 230, sugar: 2,  fiber: 8, sodium: 300,q: 2 },
+      fish:       { kcal: 206, sugar: 0,  fiber: 0, sodium: 90, q: 2 },
+      chicken:    { kcal: 239, sugar: 0,  fiber: 0, sodium: 90, q: 1 },
+      paneer:     { kcal: 265, sugar: 3,  fiber: 0, sodium: 20, q: 0 },
+      juice:      { kcal: 110, sugar: 22, fiber: 0, sodium: 5,  q: 0 },
+      water:      { kcal: 0,   sugar: 0,  fiber: 0, sodium: 0,  q: 4 }
+    };
+
+    const POPULAR = [
+      'pizza','burger','fries','biryani','rice','salad','fruits','vegetables','dal','fish','chicken','paneer','soda','juice','chocolate','icecream','water'
+    ];
+
+    // Build clickable food pills
+    const pillBox = document.getElementById('foodPills');
+    POPULAR.forEach(f => {
+      const pill = document.createElement('div');
+      pill.className = 'pill';
+      pill.textContent = f;
+      pill.addEventListener('click', () => {
+        pill.classList.toggle('active');
+        syncFoodsInput();
+      });
+      pillBox.appendChild(pill);
+    });
+
+    function syncFoodsInput() {
+      const active = [...document.querySelectorAll('.pill.active')].map(p => p.textContent);
+      const typed = document.getElementById('foods').value.split(',').map(s => s.trim()).filter(Boolean);
+      const merged = Array.from(new Set([...active, ...typed]));
+      document.getElementById('foods').value = merged.join(', ');
+    }
+
+    // Helpers
+    const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+    function tokenizeFoods(raw) {
+      if (!raw) return [];
+      return raw.split(',').map(s => s.trim().toLowerCase().replace(/\s+/g,'')).filter(Boolean);
+    }
+
+    function foodToRow(name) {
+      const known = FOOD_DB[name];
+      if (known) return { name, ...known };
+      // Unknown foods: neutral placeholder
+      return { name, kcal: 150, sugar: 5, fiber: 1, sodium: 80, q: 0 };
+    }
+
+    function computeRisk(age, foods, locality) {
+      const rows = foods.map(foodToRow);
+      // Nutrient totals
+      const totals = rows.reduce((acc, r) => ({
+        kcal: acc.kcal + r.kcal,
+        sugar: acc.sugar + r.sugar,
+        fiber: acc.fiber + r.fiber,
+        sodium: acc.sodium + r.sodium,
+        q: acc.q + r.q
+      }), {kcal:0,sugar:0,fiber:0,sodium:0,q:0});
+
+      // Age baseline (20 → 0, 80+ → ~40)
+      const base = clamp(((age - 20) / 60) * 40, 0, 40);
+
+      // Food effect: more quality → lower risk
+      // Scale quality roughly to ±35 range
+      const foodAdj = clamp((-totals.q) * 3.5, -35, 35);
+
+      // Sugar & sodium nudge
+      const sugarAdj = clamp((totals.sugar - 40) / 5, -6, 12);
+      const sodiumAdj = clamp((totals.sodium - 800) / 200, -6, 12);
+
+      // Fiber helps
+      const fiberAdj = clamp((8 - totals.fiber), -10, 8);
+
+      // Locality keywords
+      const loc = (locality || '').toLowerCase();
+      const badLocWords = ['industrial','highway','traffic','metro','downtown','pollution','smog','mining','factory'];
+      const goodLocWords = ['coastal','beach','park','village','hills','forest','suburb','greens'];
+      let locAdj = 0;
+      if (badLocWords.some(w => loc.includes(w))) locAdj += 10;
+      if (goodLocWords.some(w => loc.includes(w))) locAdj -= 5;
+
+      let risk = clamp(base + foodAdj + sugarAdj + sodiumAdj + fiberAdj + locAdj + 20, 0, 100);
+      // +20 center shift so new users don't all start at 0
+
+      return { risk: Math.round(risk), totals, rows };
+    }
+
+    function updateNutrientTable(rows, totals) {
+      const body = document.getElementById('nutriRows');
+      body.innerHTML = '';
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${r.name}</td><td>${r.kcal}</td><td>${r.sugar}</td><td>${r.fiber}</td><td>${r.sodium}</td><td>${r.q}</td>`;
+        body.appendChild(tr);
+      });
+      const set = (id, v) => document.getElementById(id).textContent = Math.round(v);
+      set('totCal', totals.kcal);
+      set('totSug', totals.sugar);
+      set('totFib', totals.fiber);
+      set('totSod', totals.sodium);
+      set('totScore', totals.q);
+    }
+
+    function setSceneState(risk) {
+      const stage = document.getElementById('stage');
+      stage.classList.remove('state-far','state-near','state-inside');
+      const bar = document.getElementById('riskBar');
+      bar.classList.remove('low','mid','high');
+
+      if (risk < 40) {
+        stage.classList.add('state-far');
+        bar.classList.add('low');
+      } else if (risk < 70) {
+        stage.classList.add('state-near');
+        bar.classList.add('mid');
+      } else {
+        stage.classList.add('state-inside');
+        bar.classList.add('high');
+      }
+
+      // Animate bar width
+      bar.querySelector('div').style.width = risk + '%';
+      document.getElementById('riskLabel').textContent = risk + '%';
+    }
+
+    function onSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('name').value.trim() || 'Friend';
+      const age = parseInt(document.getElementById('age').value, 10) || 20;
+      const locality = document.getElementById('locality').value.trim();
+      const foods = tokenizeFoods(document.getElementById('foods').value);
+
+      const { risk, totals, rows } = computeRisk(age, foods, locality);
+
+      updateNutrientTable(rows, totals);
+      setSceneState(risk);
+
+      const msg = risk < 40 ?
+        `Relax ${name}! Your vibes are immaculate. Keep the greens & water flowing.` :
+        (risk < 70 ?
+          `${name}, you're in the caution zone. Maybe swap soda for water and add fruits/salad.` :
+          `Uh oh ${name}… the coffin is calling. Consider dialing back the junk & moving more!`);
+
+      document.getElementById('greeting').textContent = msg;
+    }
+
+    document.getElementById('form').addEventListener('submit', onSubmit);
+
+    // Prefill a friendly demo
+    document.getElementById('name').value = 'Alex';
+    document.getElementById('age').value = 21;
+    document.getElementById('locality').value = 'coastal suburb, low traffic';
+    ['salad','fruits','water','pizza'].forEach(id => {
+      const pill = [...document.querySelectorAll('.pill')].find(p => p.textContent === id);
+      if (pill) pill.classList.add('active');
+    });
+    syncFoodsInput();
+  </script>
+</body>
+</html>
